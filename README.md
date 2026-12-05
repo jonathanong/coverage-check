@@ -8,6 +8,8 @@ Patch-coverage gate for CI: checks that newly added lines meet per-path coverage
 npm install coverage-check
 ```
 
+Requires Node.js 24 or later.
+
 ## Usage
 
 ### Basic (single run)
