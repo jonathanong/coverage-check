@@ -168,6 +168,8 @@ describe("changed executable lines with no matching LCOV record", () => {
       { file: "src/feature.ts", lines: [3], rule: "src/**" },
     ]);
     expect(evaluated.warnings.join("\n")).not.toContain("nested checkout");
+    expect(evaluated.warnings.join("\n")).not.toContain(`'${dir}/'`);
+    expect(evaluated.warnings.join("\n")).toContain("LCOV paths look like");
   });
 
   it("fails and names the prefix when two checkouts make the prefix ambiguous", async () => {

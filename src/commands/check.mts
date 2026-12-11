@@ -449,6 +449,7 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
       `coverage-check: ${missingCoverage.length} changed file(s) with executable lines have no LCOV record: ${unmatchedPrefixHint(
         lcov,
         missingCoverage.map(({ file }) => file),
+        isRepoFile,
       )}`,
     );
   }
