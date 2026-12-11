@@ -66,12 +66,12 @@ describe("computePatchCoverage", () => {
     ]);
   });
 
-  it("reports unmatched executable lines without a scope only when LCOV was loaded", () => {
+  it("reports unmatched executable lines without a scope, even for empty LCOV", () => {
     const diff: ReturnType<typeof parseDiff> = new Map([["backend/new.ts", new Set([1])]]);
     const read = () => "export const value = 1;\n";
-    expect(computePatchCoverage(diff, new Map(), rules, undefined, read).missingCoverage).toEqual(
-      [],
-    );
+    expect(computePatchCoverage(diff, new Map(), rules, undefined, read).missingCoverage).toEqual([
+      { file: "backend/new.ts", lines: [1], rule: "backend/**" },
+    ]);
     const loaded = parseLcov("SF:backend/other.ts\nDA:1,1\nend_of_record\n");
     expect(computePatchCoverage(diff, loaded, rules, undefined, read).missingCoverage).toEqual([
       { file: "backend/new.ts", lines: [1], rule: "backend/**" },

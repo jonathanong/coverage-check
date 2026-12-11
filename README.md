@@ -115,7 +115,7 @@ the check when no genuine LCOV `SF` record exists. Type-only declarations, comme
 multi-line import/export continuations are not treated as executable.
 
 Without `scope`, the same check runs over every changed file that a positive-threshold rule
-covers, whenever at least one LCOV record was loaded: a changed executable line in a JavaScript or
+covers, whenever LCOV artifacts were loaded: a changed executable line in a JavaScript or
 TypeScript file that no LCOV record maps to fails the check instead of contributing nothing. Files
 that cannot be read or parsed are skipped. Exclude paths that are legitimately outside coverage
 with a rule of `patch_coverage_min: 0` or `--ignore-path`.
@@ -126,7 +126,7 @@ When a workflow checks the repository out into a subdirectory (`actions/checkout
 `path: app`), LCOV `SF:` paths keep that directory and do not match the repository paths in the
 diff. `check` derives the prefix when exactly one directory prefix maps LCOV paths onto the changed
 files, strips it, and warns so you can make it explicit. When the prefix is ambiguous, or the LCOV
-paths match nothing, the failure names the LCOV prefixes it found. Pass
+paths match nothing, the failure names the LCOV prefixes that would match, or lists sample LCOV paths. Pass
 `--strip-prefix <dir>/` (`stripPrefixes` in the API) to fix it.
 
 Vitest users can make that scope authoritative for report generation too:

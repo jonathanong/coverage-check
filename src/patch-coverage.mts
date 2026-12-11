@@ -100,11 +100,13 @@ export function computePatchCoverage(
   return {
     buckets,
     informational,
-    // Without a configured scope, only judge a diff against LCOV that was actually loaded:
-    // an empty LCOV is the "no coverage data" case the caller already handles (--fail-on-empty).
-    missingCoverage:
-      scope === undefined && lcov.size === 0
-        ? []
-        : findMissingCoverage(diff, lcov, rules, scope ?? IMPLICIT_SCOPE, readSource, !scope),
+    missingCoverage: findMissingCoverage(
+      diff,
+      lcov,
+      rules,
+      scope ?? IMPLICIT_SCOPE,
+      readSource,
+      scope === undefined,
+    ),
   };
 }
