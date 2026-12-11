@@ -1,6 +1,6 @@
 // oxlint-disable max-lines -- check evaluation and CLI rendering share one pipeline
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseLcov } from "../lcov-parser.mts";
 import { mergeLcov } from "../lcov-merge.mts";
@@ -338,7 +338,19 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     }
   }
 
-  const derivedPrefix = args.dropOnly ? null : deriveNestedPrefix(lcov, diff);
+  // file keys in `diff` are repo-root-relative, so reading them off disk needs the repo root.
+  const repoRoot = args.head === WORKTREE_HEAD ? await resolveRepoRoot() : null;
+  const isRepoFile = (file: string): boolean => {
+    if (repoRoot !== null) return existsSync(join(repoRoot, file));
+    try {
+      // Git is intentionally PATH-resolved for cross-platform support; execFileSync does not use a shell.
+      execFileSync("git", ["cat-file", "-e", `${args.head}:${file}`], { stdio: "ignore" }); // NOSONAR
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const derivedPrefix = args.dropOnly ? null : deriveNestedPrefix(lcov, diff, isRepoFile);
   if (derivedPrefix !== null) {
     lcov = stripLcovPrefix(lcov, derivedPrefix);
     for (const source of parsedSources) source.lcov = stripLcovPrefix(source.lcov, derivedPrefix);
@@ -378,11 +390,8 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
 
   let patchCoverage;
   try {
-    // file keys in `diff` are repo-root-relative (see parseDiff), so reading them off
-    // disk needs the repo root, not process.cwd() — the two differ when invoked from
-    // a subdirectory. `git show <ref>:<path>` doesn't have this problem: it already
-    // resolves <path> against the repo root regardless of cwd.
-    const repoRoot = args.head === WORKTREE_HEAD ? await resolveRepoRoot() : null;
+    // Read via the repo root, not process.cwd() — the two differ when invoked from a
+    // subdirectory. `git show <ref>:<path>` already resolves <path> against the repo root.
     patchCoverage = args.dropOnly
       ? { buckets: [], informational: [], missingCoverage: [] }
       : computePatchCoverage(diff, lcov, rules, scope, (file) => {

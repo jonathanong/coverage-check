@@ -15,6 +15,14 @@ describe("deriveNestedPrefix", () => {
     expect(deriveNestedPrefix(lcovOf("src/a.ts", "app/src/a.ts"), diff)).toBeNull();
   });
 
+  it("rejects a prefix whose original LCOV path is a real repository file", () => {
+    const lcov = lcovOf("packages/existing/src/a.ts");
+    expect(
+      deriveNestedPrefix(lcov, diff, (path) => path === "packages/existing/src/a.ts"),
+    ).toBeNull();
+    expect(deriveNestedPrefix(lcov, diff, () => false)).toBe("packages/existing/");
+  });
+
   it("returns null when prefixes conflict or none match", () => {
     expect(deriveNestedPrefix(lcovOf("one/src/a.ts", "two/src/a.ts"), diff)).toBeNull();
     expect(deriveNestedPrefix(lcovOf("x/other.ts"), diff)).toBeNull();

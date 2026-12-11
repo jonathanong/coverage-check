@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FileSystemSuiteStore } from "../suite-store.mts";
+import { WORKTREE_HEAD } from "../diff-parser.mts";
 import { evaluateCheck } from "./check.mts";
 import type { CheckArgs } from "./check.mts";
 
@@ -110,6 +111,35 @@ describe("changed executable lines with no matching LCOV record", () => {
       "src/feature.ts",
       "src/feature.ts",
     ]);
+  });
+
+  it("does not credit another repository file's hits to a new file", async () => {
+    mkdirSync(join(repo, "packages", "existing", "src"), { recursive: true });
+    writeFileSync(join(repo, "packages", "existing", "src", "feature.ts"), "export const x = 1;\n");
+    git("add", ".");
+    git("commit", "-m", "existing");
+    writeFileSync(
+      join(artifacts, "lcov.info"),
+      "SF:packages/existing/src/feature.ts\nDA:1,1\nend_of_record\n",
+    );
+
+    const evaluated = await evaluateCheck({ ...args(), base: "HEAD~2" });
+
+    expect(evaluated.exitCode).toBe(1);
+    expect(evaluated.result?.missingCoverage.map(({ file }) => file)).toEqual(["src/feature.ts"]);
+  });
+
+  it("derives the prefix for worktree heads and rejects real repository files there", async () => {
+    writeFileSync(join(repo, "src", "extra.ts"), "export const c = 3;\n");
+    mkdirSync(join(repo, "app", "src"), { recursive: true });
+    writeFileSync(join(artifacts, "lcov.info"), "SF:app/src/extra.ts\nDA:1,1\nend_of_record\n");
+
+    const nested = await evaluateCheck({ ...args(), base: "HEAD", head: WORKTREE_HEAD });
+    expect(nested.result?.missingCoverage).toEqual([]);
+
+    writeFileSync(join(repo, "app", "src", "extra.ts"), "export const real = 1;\n");
+    const real = await evaluateCheck({ ...args(), base: "HEAD", head: WORKTREE_HEAD });
+    expect(real.result?.missingCoverage.map(({ file }) => file)).toEqual(["src/extra.ts"]);
   });
 
   it("fails and names the prefix when two checkouts make the prefix ambiguous", async () => {

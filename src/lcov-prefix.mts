@@ -4,15 +4,23 @@ import type { DiffLines, LcovData } from "./types.mts";
  * Derives the directory prefix that a nested checkout adds to LCOV paths
  * (for example `actions/checkout` with `path: app`), by finding LCOV paths that end in a
  * changed file's repo-relative path. Returns null unless exactly one prefix explains
- * every such match, so an ambiguous layout is never guessed at.
+ * every such match, so an ambiguous layout is never guessed at. A candidate whose original
+ * LCOV path is itself a file in the repository (`isRepoFile`) is a real directory, not a
+ * checkout prefix, and is rejected so unrelated coverage is never credited to a new file.
  */
-export function deriveNestedPrefix(lcov: LcovData, diff: DiffLines): string | null {
+export function deriveNestedPrefix(
+  lcov: LcovData,
+  diff: DiffLines,
+  isRepoFile: (path: string) => boolean = () => false,
+): string | null {
   const prefixes = new Set<string>();
   let matchesDiff = false;
   for (const path of lcov.keys()) {
     if (diff.has(path)) matchesDiff = true;
     for (let slash = path.indexOf("/"); slash !== -1; slash = path.indexOf("/", slash + 1)) {
-      if (diff.has(path.slice(slash + 1))) prefixes.add(path.slice(0, slash + 1));
+      if (diff.has(path.slice(slash + 1)) && !isRepoFile(path)) {
+        prefixes.add(path.slice(0, slash + 1));
+      }
     }
   }
   if (matchesDiff || prefixes.size !== 1) return null;
