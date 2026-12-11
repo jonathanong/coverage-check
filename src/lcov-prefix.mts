@@ -55,15 +55,21 @@ export function stripLcovPrefix(
 }
 
 /** Names LCOV path prefixes that would map the missing files, to point at `--strip-prefix`. */
-export function unmatchedPrefixHint(lcov: LcovData, missingFiles: string[]): string {
+export function unmatchedPrefixHint(
+  lcov: LcovData,
+  missingFiles: string[],
+  isRepoFile: (path: string) => boolean = () => false,
+): string {
   const prefixes = new Set<string>();
   for (const path of lcov.keys()) {
     for (const file of missingFiles) {
-      if (path.endsWith(`/${file}`)) prefixes.add(path.slice(0, path.length - file.length));
+      if (path.endsWith(`/${file}`) && !isRepoFile(path)) {
+        prefixes.add(path.slice(0, path.length - file.length));
+      }
     }
   }
   if (prefixes.size > 0) {
-    return `LCOV records end with these files under prefix ${[...prefixes].map((p) => `'${p}'`).join(", ")}; pass --strip-prefix for it.`;
+    return `LCOV records end with these files under prefix ${[...prefixes].map((p) => `'${p}'`).join(", ")}; if it is a checkout directory (not a path in the repository), pass --strip-prefix for it.`;
   }
   const samples = [...lcov.keys()].slice(0, 3).map((p) => `'${p}'`);
   return samples.length === 0

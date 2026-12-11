@@ -142,6 +142,34 @@ describe("changed executable lines with no matching LCOV record", () => {
     expect(real.result?.missingCoverage.map(({ file }) => file)).toEqual(["src/extra.ts"]);
   });
 
+  it.each([
+    ["from a subdirectory of the repository", "app", "app"],
+    ["with a non-ASCII directory name", "café", "."],
+  ])("keeps a tracked repository directory (%s)", async (_label, dir, cwd) => {
+    mkdirSync(join(repo, dir, "src"), { recursive: true });
+    writeFileSync(join(repo, dir, "src", "feature.ts"), "export const t = 1;\n");
+    git("add", ".");
+    git("commit", "-m", "tracked");
+    writeFileSync(
+      join(repo, "src", "feature.ts"),
+      "export const a = 1;\nexport const b = 2;\nexport const c = 3;\n",
+    );
+    git("add", ".");
+    git("commit", "-m", "edit");
+    writeFileSync(
+      join(artifacts, "lcov.info"),
+      `SF:${dir}/src/feature.ts\nDA:3,1\nend_of_record\n`,
+    );
+    process.chdir(join(repo, cwd));
+
+    const evaluated = await evaluateCheck(args());
+
+    expect(evaluated.result?.missingCoverage).toEqual([
+      { file: "src/feature.ts", lines: [3], rule: "src/**" },
+    ]);
+    expect(evaluated.warnings.join("\n")).not.toContain("nested checkout");
+  });
+
   it("fails and names the prefix when two checkouts make the prefix ambiguous", async () => {
     writeFileSync(
       join(artifacts, "lcov.info"),

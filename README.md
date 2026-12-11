@@ -125,9 +125,11 @@ with a rule of `patch_coverage_min: 0` or `--ignore-path`.
 When a workflow checks the repository out into a subdirectory (`actions/checkout` with
 `path: app`), LCOV `SF:` paths keep that directory and do not match the repository paths in the
 diff. `check` derives the prefix when exactly one directory prefix maps LCOV paths onto the changed
-files, strips it, and warns so you can make it explicit. When the prefix is ambiguous, or the LCOV
-paths match nothing, the failure names the LCOV prefixes that would match, or lists sample LCOV paths. Pass
-`--strip-prefix <dir>/` (`stripPrefixes` in the API) to fix it. `--drop-only` runs never derive a
+files and none of those LCOV paths is a file in the repository, strips it, and warns so you can
+make it explicit. When the prefix is ambiguous, or the LCOV paths match nothing, the failure names
+candidate LCOV prefixes (never ones that are real repository paths), or lists sample LCOV paths.
+Pass `--strip-prefix <dir>/` (`stripPrefixes` in the API) only for a checkout directory, not a
+directory that exists in the repository. `--drop-only` runs never derive a
 prefix, so they always need the explicit `--strip-prefix`.
 
 Vitest users can make that scope authoritative for report generation too:

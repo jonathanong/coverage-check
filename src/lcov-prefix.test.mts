@@ -73,6 +73,9 @@ describe("stripLcovPrefix", () => {
 describe("unmatchedPrefixHint", () => {
   it("names prefixes, samples paths, or reports empty LCOV", () => {
     expect(unmatchedPrefixHint(lcovOf("app/src/a.ts"), ["src/a.ts"])).toContain("'app/'");
+    expect(unmatchedPrefixHint(lcovOf("pkg/src/a.ts"), ["src/a.ts"], () => true)).toContain(
+      "LCOV paths look like",
+    );
     expect(unmatchedPrefixHint(lcovOf("x/y.ts"), ["src/a.ts"])).toContain("'x/y.ts'");
     expect(unmatchedPrefixHint(new Map(), ["src/a.ts"])).toContain("no LCOV records");
   });

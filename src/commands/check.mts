@@ -362,11 +362,16 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     if (headFiles === null) {
       try {
         // Git is intentionally PATH-resolved for cross-platform support; execFileSync does not use a shell.
-        const listing = execFileSync("git", ["ls-tree", "-r", "--name-only", args.head], {
-          encoding: "utf8",
-          maxBuffer: 1 << 28,
-        }); // NOSONAR
-        headFiles = new Set(listing.split("\n"));
+        const listing = execFileSync(
+          "git",
+          ["ls-tree", "-r", "-z", "--full-tree", "--name-only", args.head],
+          {
+            encoding: "utf8",
+            maxBuffer: 1 << 28,
+          },
+        ); // NOSONAR
+        // -z: git quotes non-ASCII names otherwise; --full-tree: paths stay repo-root-relative.
+        headFiles = new Set(listing.split("\0"));
       } catch {
         /* c8 ignore next -- git already resolved this head for the diff */
         headFiles = new Set();
