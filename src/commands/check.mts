@@ -8,6 +8,7 @@ import { getChangedLines, WORKTREE_HEAD } from "../diff-parser.mts";
 import { resolveRepoRoot } from "../untracked-diff.mts";
 import { getChangedLineContent } from "../diff-parser-content.mts";
 import { loadCoverageConfig, buildChangedRules, withIgnoredPaths } from "../rules.mts";
+import { deriveNestedPrefix, stripLcovPrefix, unmatchedPrefixHint } from "../lcov-prefix.mts";
 import { computePatchCoverage } from "../patch-coverage.mts";
 import { computeCoverageDrop } from "../coverage-drop.mts";
 import { collapseRanges, renderFailureComment } from "../report.mts";
@@ -308,7 +309,7 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     );
   }
 
-  const lcov: LcovData = reports.length === 0 ? new Map() : mergeLcov(reports);
+  let lcov: LcovData = reports.length === 0 ? new Map() : mergeLcov(reports);
 
   let diff: DiffLines = new Map();
   let diffContent: DiffLineContent | null = null;
@@ -337,7 +338,19 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     }
   }
 
+  const derivedPrefix = args.dropOnly ? null : deriveNestedPrefix(lcov, diff);
+  if (derivedPrefix !== null) {
+    lcov = stripLcovPrefix(lcov, derivedPrefix);
+    for (const source of parsedSources) source.lcov = stripLcovPrefix(source.lcov, derivedPrefix);
+    for (const source of suiteSources) source.lcov = stripLcovPrefix(source.lcov, derivedPrefix);
+  }
+
   const warnings = args.dropOnly ? [] : nonContributingWarnings(parsedSources, diff);
+  if (derivedPrefix !== null) {
+    warnings.push(
+      `coverage-check: warning: LCOV paths sit under '${derivedPrefix}' (nested checkout); stripped it automatically. Pass --strip-prefix ${derivedPrefix} to make this explicit.`,
+    );
+  }
   if (baselineSnapshotDiagnostic !== null) warnings.push(baselineSnapshotDiagnostic);
 
   if (!activeSuiteMode && pinnedStoredSuites !== undefined) {
@@ -391,6 +404,14 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     };
   }
   const { buckets, informational, missingCoverage } = patchCoverage;
+  if (missingCoverage.length > 0) {
+    warnings.push(
+      `coverage-check: ${missingCoverage.length} changed file(s) with executable lines have no LCOV record: ${unmatchedPrefixHint(
+        lcov,
+        missingCoverage.map(({ file }) => file),
+      )}`,
+    );
+  }
   if (reports.length === 0 && missingCoverage.length === 0) {
     return emptyEvaluation(
       args.failOnEmpty ? 1 : 0,
@@ -401,6 +422,9 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
   }
   const changedRules =
     (args.dropOnlyChangedAreas ?? false) ? buildChangedRules(diff, rules) : undefined;
+  if (derivedPrefix !== null && baseline !== null) {
+    baseline = stripLcovPrefix(baseline, derivedPrefix);
+  }
   const drops = computeCoverageDrop(lcov, baseline, rules, changedRules);
   const passed =
     buckets.every((b) => b.passed) &&

@@ -8,7 +8,7 @@ import type {
   MissingCoverageResult,
 } from "./types.mts";
 import { matchRule } from "./rules.mts";
-import { findMissingCoverage } from "./scope.mts";
+import { IMPLICIT_SCOPE, findMissingCoverage } from "./scope.mts";
 import { analyzeExecutableLines } from "./source-executable-lines.mts";
 
 export function computePatchCoverage(
@@ -100,6 +100,11 @@ export function computePatchCoverage(
   return {
     buckets,
     informational,
-    missingCoverage: scope ? findMissingCoverage(diff, lcov, rules, scope, readSource) : [],
+    // Without a configured scope, only judge a diff against LCOV that was actually loaded:
+    // an empty LCOV is the "no coverage data" case the caller already handles (--fail-on-empty).
+    missingCoverage:
+      scope === undefined && lcov.size === 0
+        ? []
+        : findMissingCoverage(diff, lcov, rules, scope ?? IMPLICIT_SCOPE, readSource, !scope),
   };
 }

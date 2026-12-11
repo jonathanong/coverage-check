@@ -1057,8 +1057,9 @@ describe("runCheck with suite store", () => {
       aggregateArtifacts: true,
     });
 
-    expect(unaggregated.warnings).toHaveLength(2);
-    expect(aggregated.warnings).toHaveLength(1);
+    // Two non-contributing sources (one when aggregated) plus the missing-record hint.
+    expect(unaggregated.warnings).toHaveLength(3);
+    expect(aggregated.warnings).toHaveLength(2);
     expect(aggregated.warnings[0]).toContain("aggregated artifacts");
   });
 
@@ -1927,7 +1928,7 @@ describe("with a real git repo and a known diff", () => {
       sha: "sha",
       branch: "main",
     });
-    rmSync(join(storeDir, "missing", "main.lcov"), { force: true });
+    rmSync(join(storeDir, "missing", "sha"), { recursive: true, force: true });
 
     const result = await runCheck({
       rules: rulesPath,
