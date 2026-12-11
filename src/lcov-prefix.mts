@@ -14,15 +14,18 @@ export function deriveNestedPrefix(
   isRepoFile: (path: string) => boolean = () => false,
 ): string | null {
   const prefixes = new Set<string>();
+  const rejected = new Set<string>();
   let matchesDiff = false;
   for (const path of lcov.keys()) {
     if (diff.has(path)) matchesDiff = true;
     for (let slash = path.indexOf("/"); slash !== -1; slash = path.indexOf("/", slash + 1)) {
-      if (diff.has(path.slice(slash + 1)) && !isRepoFile(path)) {
-        prefixes.add(path.slice(0, slash + 1));
-      }
+      if (!diff.has(path.slice(slash + 1))) continue;
+      const prefix = path.slice(0, slash + 1);
+      if (isRepoFile(path)) rejected.add(prefix);
+      else prefixes.add(prefix);
     }
   }
+  for (const prefix of rejected) prefixes.delete(prefix);
   if (matchesDiff || prefixes.size !== 1) return null;
   return [...prefixes][0]!;
 }

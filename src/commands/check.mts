@@ -338,8 +338,24 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     }
   }
 
-  // file keys in `diff` are repo-root-relative, so reading them off disk needs the repo root.
-  const repoRoot = args.head === WORKTREE_HEAD ? await resolveRepoRoot() : null;
+  let repoRoot: string | null;
+  try {
+    repoRoot = args.head === WORKTREE_HEAD && diff.size > 0 ? await resolveRepoRoot() : null;
+  } catch (error) {
+    /* c8 ignore start -- git already resolved the diff, so the root lookup failing is unreachable in tests */
+    return {
+      exitCode: 2,
+      result: null,
+      suiteSources,
+      runUrl,
+      branch,
+      diffContent,
+      skippedReason: `failed to resolve repository root: ${String(error)}`,
+      parsedSources,
+      warnings: [],
+    };
+    /* c8 ignore stop */
+  }
   const isRepoFile = (file: string): boolean => {
     if (repoRoot !== null) return existsSync(join(repoRoot, file));
     try {
@@ -350,7 +366,7 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
       return false;
     }
   };
-  const derivedPrefix = args.dropOnly ? null : deriveNestedPrefix(lcov, diff, isRepoFile);
+  const derivedPrefix = deriveNestedPrefix(lcov, diff, isRepoFile);
   if (derivedPrefix !== null) {
     lcov = stripLcovPrefix(lcov, derivedPrefix);
     for (const source of parsedSources) source.lcov = stripLcovPrefix(source.lcov, derivedPrefix);
