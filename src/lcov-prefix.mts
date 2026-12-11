@@ -27,14 +27,23 @@ export function deriveNestedPrefix(
   }
   for (const prefix of rejected) prefixes.delete(prefix);
   if (matchesDiff || prefixes.size !== 1) return null;
-  return [...prefixes][0]!;
+  const prefix = [...prefixes][0]!;
+  for (const path of lcov.keys()) if (path.startsWith(prefix) && isRepoFile(path)) return null;
+  return prefix;
 }
 
-/** Returns a copy of `lcov` with `prefix` removed from every path that starts with it. */
-export function stripLcovPrefix(lcov: LcovData, prefix: string): LcovData {
+/**
+ * Returns a copy of `lcov` with `prefix` removed from every path that starts with it,
+ * except paths for which `keep` is true (genuine repository files).
+ */
+export function stripLcovPrefix(
+  lcov: LcovData,
+  prefix: string,
+  keep: (path: string) => boolean = () => false,
+): LcovData {
   const result: LcovData = new Map();
   for (const [path, lines] of lcov) {
-    const key = path.startsWith(prefix) ? path.slice(prefix.length) : path;
+    const key = path.startsWith(prefix) && !keep(path) ? path.slice(prefix.length) : path;
     const target = result.get(key);
     if (target === undefined) {
       result.set(key, new Map(lines));

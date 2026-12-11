@@ -356,15 +356,23 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     };
     /* c8 ignore stop */
   }
+  let headFiles: Set<string> | null = null;
   const isRepoFile = (file: string): boolean => {
     if (repoRoot !== null) return existsSync(join(repoRoot, file));
-    try {
-      // Git is intentionally PATH-resolved for cross-platform support; execFileSync does not use a shell.
-      execFileSync("git", ["cat-file", "-e", `${args.head}:${file}`], { stdio: "ignore" }); // NOSONAR
-      return true;
-    } catch {
-      return false;
+    if (headFiles === null) {
+      try {
+        // Git is intentionally PATH-resolved for cross-platform support; execFileSync does not use a shell.
+        const listing = execFileSync("git", ["ls-tree", "-r", "--name-only", args.head], {
+          encoding: "utf8",
+          maxBuffer: 1 << 28,
+        }); // NOSONAR
+        headFiles = new Set(listing.split("\n"));
+      } catch {
+        /* c8 ignore next -- git already resolved this head for the diff */
+        headFiles = new Set();
+      }
     }
+    return headFiles.has(file);
   };
   // Drop-only runs gate on whole-suite coverage, not the patch: rewriting paths there could hide
   // real drops, so they keep the explicit --strip-prefix contract.
@@ -450,7 +458,7 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
   const changedRules =
     (args.dropOnlyChangedAreas ?? false) ? buildChangedRules(diff, rules) : undefined;
   if (derivedPrefix !== null && baseline !== null) {
-    baseline = stripLcovPrefix(baseline, derivedPrefix);
+    baseline = stripLcovPrefix(baseline, derivedPrefix, isRepoFile);
   }
   const drops = computeCoverageDrop(lcov, baseline, rules, changedRules);
   const passed =

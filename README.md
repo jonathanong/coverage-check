@@ -127,7 +127,8 @@ When a workflow checks the repository out into a subdirectory (`actions/checkout
 diff. `check` derives the prefix when exactly one directory prefix maps LCOV paths onto the changed
 files, strips it, and warns so you can make it explicit. When the prefix is ambiguous, or the LCOV
 paths match nothing, the failure names the LCOV prefixes that would match, or lists sample LCOV paths. Pass
-`--strip-prefix <dir>/` (`stripPrefixes` in the API) to fix it.
+`--strip-prefix <dir>/` (`stripPrefixes` in the API) to fix it. `--drop-only` runs never derive a
+prefix, so they always need the explicit `--strip-prefix`.
 
 Vitest users can make that scope authoritative for report generation too:
 
