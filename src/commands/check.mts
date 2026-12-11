@@ -366,7 +366,9 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
       return false;
     }
   };
-  const derivedPrefix = deriveNestedPrefix(lcov, diff, isRepoFile);
+  // Drop-only runs gate on whole-suite coverage, not the patch: rewriting paths there could hide
+  // real drops, so they keep the explicit --strip-prefix contract.
+  const derivedPrefix = args.dropOnly ? null : deriveNestedPrefix(lcov, diff, isRepoFile);
   if (derivedPrefix !== null) {
     lcov = stripLcovPrefix(lcov, derivedPrefix);
     for (const source of parsedSources) source.lcov = stripLcovPrefix(source.lcov, derivedPrefix);
