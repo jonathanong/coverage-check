@@ -1,6 +1,6 @@
 // oxlint-disable max-lines -- check evaluation and CLI rendering share one pipeline
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseLcov } from "../lcov-parser.mts";
 import { mergeLcov } from "../lcov-merge.mts";
@@ -8,6 +8,7 @@ import { getChangedLines, WORKTREE_HEAD } from "../diff-parser.mts";
 import { resolveRepoRoot } from "../untracked-diff.mts";
 import { getChangedLineContent } from "../diff-parser-content.mts";
 import { loadCoverageConfig, buildChangedRules, withIgnoredPaths } from "../rules.mts";
+import { deriveNestedPrefix, stripLcovPrefix, unmatchedPrefixHint } from "../lcov-prefix.mts";
 import { computePatchCoverage } from "../patch-coverage.mts";
 import { computeCoverageDrop } from "../coverage-drop.mts";
 import { collapseRanges, renderFailureComment } from "../report.mts";
@@ -308,7 +309,7 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     );
   }
 
-  const lcov: LcovData = reports.length === 0 ? new Map() : mergeLcov(reports);
+  let lcov: LcovData = reports.length === 0 ? new Map() : mergeLcov(reports);
 
   let diff: DiffLines = new Map();
   let diffContent: DiffLineContent | null = null;
@@ -337,7 +338,62 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     }
   }
 
+  let repoRoot: string | null;
+  try {
+    repoRoot = args.head === WORKTREE_HEAD && diff.size > 0 ? await resolveRepoRoot() : null;
+  } catch (error) {
+    /* c8 ignore start -- git already resolved the diff, so the root lookup failing is unreachable in tests */
+    return {
+      exitCode: 2,
+      result: null,
+      suiteSources,
+      runUrl,
+      branch,
+      diffContent,
+      skippedReason: `failed to resolve repository root: ${String(error)}`,
+      parsedSources,
+      warnings: [],
+    };
+    /* c8 ignore stop */
+  }
+  let headFiles: Set<string> | null = null;
+  const isRepoFile = (file: string): boolean => {
+    if (repoRoot !== null) return existsSync(join(repoRoot, file));
+    if (headFiles === null) {
+      try {
+        // Git is intentionally PATH-resolved for cross-platform support; execFileSync does not use a shell.
+        const listing = execFileSync(
+          "git",
+          ["ls-tree", "-r", "-z", "--full-tree", "--name-only", args.head],
+          {
+            encoding: "utf8",
+            maxBuffer: 1 << 28,
+          },
+        ); // NOSONAR
+        // -z: git quotes non-ASCII names otherwise; --full-tree: paths stay repo-root-relative.
+        headFiles = new Set(listing.split("\0"));
+      } catch {
+        /* c8 ignore next -- git already resolved this head for the diff */
+        headFiles = new Set();
+      }
+    }
+    return headFiles.has(file);
+  };
+  // Drop-only runs gate on whole-suite coverage, not the patch: rewriting paths there could hide
+  // real drops, so they keep the explicit --strip-prefix contract.
+  const derivedPrefix = args.dropOnly ? null : deriveNestedPrefix(lcov, diff, isRepoFile);
+  if (derivedPrefix !== null) {
+    lcov = stripLcovPrefix(lcov, derivedPrefix);
+    for (const source of parsedSources) source.lcov = stripLcovPrefix(source.lcov, derivedPrefix);
+    for (const source of suiteSources) source.lcov = stripLcovPrefix(source.lcov, derivedPrefix);
+  }
+
   const warnings = args.dropOnly ? [] : nonContributingWarnings(parsedSources, diff);
+  if (derivedPrefix !== null) {
+    warnings.push(
+      `coverage-check: warning: LCOV paths sit under '${derivedPrefix}' (nested checkout); stripped it automatically. Pass --strip-prefix ${derivedPrefix} to make this explicit.`,
+    );
+  }
   if (baselineSnapshotDiagnostic !== null) warnings.push(baselineSnapshotDiagnostic);
 
   if (!activeSuiteMode && pinnedStoredSuites !== undefined) {
@@ -365,11 +421,8 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
 
   let patchCoverage;
   try {
-    // file keys in `diff` are repo-root-relative (see parseDiff), so reading them off
-    // disk needs the repo root, not process.cwd() — the two differ when invoked from
-    // a subdirectory. `git show <ref>:<path>` doesn't have this problem: it already
-    // resolves <path> against the repo root regardless of cwd.
-    const repoRoot = args.head === WORKTREE_HEAD ? await resolveRepoRoot() : null;
+    // Read via the repo root, not process.cwd() — the two differ when invoked from a
+    // subdirectory. `git show <ref>:<path>` already resolves <path> against the repo root.
     patchCoverage = args.dropOnly
       ? { buckets: [], informational: [], missingCoverage: [] }
       : computePatchCoverage(diff, lcov, rules, scope, (file) => {
@@ -391,6 +444,15 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
     };
   }
   const { buckets, informational, missingCoverage } = patchCoverage;
+  if (missingCoverage.length > 0) {
+    warnings.push(
+      `coverage-check: ${missingCoverage.length} changed file(s) with executable lines have no LCOV record: ${unmatchedPrefixHint(
+        lcov,
+        missingCoverage.map(({ file }) => file),
+        isRepoFile,
+      )}`,
+    );
+  }
   if (reports.length === 0 && missingCoverage.length === 0) {
     return emptyEvaluation(
       args.failOnEmpty ? 1 : 0,
@@ -401,6 +463,9 @@ export async function evaluateCheck(args: CheckArgs): Promise<EvaluatedCheck> {
   }
   const changedRules =
     (args.dropOnlyChangedAreas ?? false) ? buildChangedRules(diff, rules) : undefined;
+  if (derivedPrefix !== null && baseline !== null) {
+    baseline = stripLcovPrefix(baseline, derivedPrefix, isRepoFile);
+  }
   const drops = computeCoverageDrop(lcov, baseline, rules, changedRules);
   const passed =
     buckets.every((b) => b.passed) &&

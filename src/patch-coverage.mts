@@ -8,7 +8,7 @@ import type {
   MissingCoverageResult,
 } from "./types.mts";
 import { matchRule } from "./rules.mts";
-import { findMissingCoverage } from "./scope.mts";
+import { IMPLICIT_SCOPE, findMissingCoverage } from "./scope.mts";
 import { analyzeExecutableLines } from "./source-executable-lines.mts";
 
 export function computePatchCoverage(
@@ -100,6 +100,13 @@ export function computePatchCoverage(
   return {
     buckets,
     informational,
-    missingCoverage: scope ? findMissingCoverage(diff, lcov, rules, scope, readSource) : [],
+    missingCoverage: findMissingCoverage(
+      diff,
+      lcov,
+      rules,
+      scope ?? IMPLICIT_SCOPE,
+      readSource,
+      scope === undefined,
+    ),
   };
 }

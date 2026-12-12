@@ -30,12 +30,26 @@ export function coverageDisposition(value: string, scope: CoverageScope): Covera
   return matchesAny(path, scope.supplemental ?? []) ? "supplemental" : "aggregate";
 }
 
+/** Scope used when rules configure none: every path is in scope; see `lenient` below. */
+export const IMPLICIT_SCOPE: CoverageScope = {
+  version: 1,
+  analyzer: "javascript",
+  include: ["**"],
+};
+
+/**
+ * Lists changed executable lines in files that no LCOV record maps to.
+ *
+ * `lenient` is for the implicit scope: a file that cannot be read or analyzed is skipped
+ * instead of aborting the check, because the caller never declared it as coverable.
+ */
 export function findMissingCoverage(
   diff: DiffLines,
   lcov: LcovData,
   rules: CoverageRule[],
   scope: CoverageScope,
   readSource: (path: string) => string = (path) => readFileSync(path, "utf8"),
+  lenient = false,
 ): MissingCoverageResult[] {
   const missing: MissingCoverageResult[] = [];
   for (const [file, changedLines] of diff) {
@@ -46,6 +60,7 @@ export function findMissingCoverage(
     try {
       executable = executableLineNumbers(readSource(file), file);
     } catch (error) {
+      if (lenient) continue;
       throw new Error(`failed to analyze coverage scope for ${file}: ${String(error)}`);
     }
     const lines = [...changedLines].filter((line) => executable.has(line)).sort((a, b) => a - b);

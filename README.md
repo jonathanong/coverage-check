@@ -112,8 +112,25 @@ rules:
 `ignored` takes precedence over `supplemental`; included paths otherwise belong to aggregate
 coverage. With `scope` configured, an executable added line under a positive-threshold rule fails
 the check when no genuine LCOV `SF` record exists. Type-only declarations, comments, and
-multi-line import/export continuations are not treated as executable. Existing rules-only files
-retain the previous missing-record behavior.
+multi-line import/export continuations are not treated as executable.
+
+Without `scope`, the same check runs over every changed file that a positive-threshold rule
+covers, whenever LCOV artifacts were loaded: a changed executable line in a JavaScript or
+TypeScript file that no LCOV record maps to fails the check instead of contributing nothing. Files
+that cannot be read or parsed are skipped. Exclude paths that are legitimately outside coverage
+with a rule of `patch_coverage_min: 0` or `--ignore-path`.
+
+### Nested checkouts
+
+When a workflow checks the repository out into a subdirectory (`actions/checkout` with
+`path: app`), LCOV `SF:` paths keep that directory and do not match the repository paths in the
+diff. `check` derives the prefix when exactly one directory prefix maps LCOV paths onto the changed
+files and none of those LCOV paths is a file in the repository, strips it, and warns so you can
+make it explicit. When the prefix is ambiguous, or the LCOV paths match nothing, the failure names
+candidate LCOV prefixes (never ones that are real repository paths), or lists sample LCOV paths.
+Pass `--strip-prefix <dir>/` (`stripPrefixes` in the API) only for a checkout directory, not a
+directory that exists in the repository. `--drop-only` runs never derive a
+prefix, so they always need the explicit `--strip-prefix`.
 
 Vitest users can make that scope authoritative for report generation too:
 
