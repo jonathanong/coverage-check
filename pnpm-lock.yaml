@@ -43,7 +43,7 @@ importers:
         version: 4.9.4
       acorn:
         specifier: ^8.19.0
-        version: 8.19.1
+        version: 8.19.2
       ast-v8-to-istanbul:
         specifier: 1.0.8
         version: 1.0.8
@@ -974,8 +974,8 @@ packages:
     resolution: {integrity: sha512-HEHNfbars9v4pgpW6SO1KSPkfoS0xVOM/9UzkJltjlsHZmJasxg8aXkuZa7SMf8vKGIBhpUsPluQSqhJFCqebw==}
     engines: {node: '>=0.4.0'}
 
-  acorn@8.19.1:
-    resolution: {integrity: sha512-mInUbZ0iZgx5X8kwOZ+LK7J5K/B4Ykb9KSZ63JVNFtbyFH2k7yj+dsjntynqwms6O3q9ck37mK22aDRoqi7+KA==}
+  acorn@8.19.2:
+    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -2112,13 +2112,13 @@ snapshots:
 
   acorn-loose@8.5.2:
     dependencies:
-      acorn: 8.19.1
+      acorn: 8.19.2
 
   acorn-walk@8.3.5:
     dependencies:
-      acorn: 8.19.1
+      acorn: 8.19.2
 
-  acorn@8.19.1: {}
+  acorn@8.19.2: {}
 
   argparse@3.0.3: {}
 
@@ -2326,7 +2326,7 @@ snapshots:
   monocart-coverage-reports@3.3.1:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
-      acorn: 8.19.1
+      acorn: 8.19.2
       acorn-loose: 8.5.2
       acorn-walk: 8.3.5
       commander: 15.1.0
