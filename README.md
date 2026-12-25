@@ -1,5 +1,8 @@
 # coverage-check
 
+> **coverage-check is no longer maintained and this repository is archived.** Published npm versions stay installable but get no more fixes. [no-mistakes](https://github.com/jongleberry/no-mistakes)' [`coverage-patch` rule](https://github.com/jongleberry/no-mistakes/blob/main/docs/rules/coverage-patch.md) replaces its patch-coverage gate.
+> It is not a drop-in replacement: the rule has no equivalent of the suite store, the total-coverage regression checks (`no_coverage_drop`, `compare-summary`), or the sticky PR comment.
+
 Patch-coverage gate for CI: checks that newly added lines meet per-path coverage thresholds using LCOV reports and `git diff`. Supports per-suite LCOV accumulation for conditional CI pipelines.
 
 ## Install
